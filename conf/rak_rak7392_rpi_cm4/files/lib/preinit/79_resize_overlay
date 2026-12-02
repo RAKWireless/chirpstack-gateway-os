@@ -10,8 +10,26 @@
 # boot tries again — but a fresh mkfs is always recoverable.
 #
 # The reformat is destructive. This only runs on the boot after stage 1 grew
-# the partition: at that point the overlay only contains the output of the
-# previous boot's uci-defaults, which re-run from the squashfs after the wipe.
+# the partition: at that point the overlay contains the output of the previous
+# boot's uci-defaults, which re-run from the squashfs after the wipe, and, after
+# a sysupgrade that kept settings, the settings restored on that boot. Those are
+# restored again from the copy keep_backup_for_resize (below) leaves on /boot.
+
+# A sysupgrade that keeps settings leaves its backup as /boot/sysupgrade.tgz.
+# On the first boot 79_move_config moves it to / and 80_mount_root restores it,
+# but that boot's 00_expand_rootfs then grows the partition and reboots, and the
+# reformat above wipes what was restored. Keep a copy on /boot: 00_expand_rootfs
+# puts it back as /boot/sysupgrade.tgz just before that reboot, so the next boot
+# restores the same backup after the reformat, and drops it when it doesn't
+# reboot, so a later boot can't restore stale settings. Registered after
+# 79_move_config's hook, which mounts /boot and moves the backup to /.
+keep_backup_for_resize() {
+    [ -f /sysupgrade.tgz ] || return 0
+    grep -q ' /boot ' /proc/mounts || return 0
+    cp -f /sysupgrade.tgz /boot/sysupgrade.tgz.resize && sync
+}
+
+boot_hook_add preinit_mount_root keep_backup_for_resize
 
 resize_overlay() {
     local part="/dev/mmcblk0p2"

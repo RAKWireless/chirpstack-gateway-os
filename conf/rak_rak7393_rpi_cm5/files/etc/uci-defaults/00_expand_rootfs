@@ -6,6 +6,21 @@
 # Runs automatically on first boot. A boot that already finds the partition at
 # full size exits 0 (letting the uci-default framework remove the script),
 # so this is also a safe no-op after subsequent reboots or sysupgrades.
+#
+# A sysupgrade replaces the whole disk image, partition table included, so this
+# runs again after every sysupgrade, and the reboot below makes stage 2 reformat
+# the overlay that holds the settings the sysupgrade restored. Stage 2 keeps a
+# copy of that backup as $KEPT_BACKUP; it goes back into place as
+# /boot/sysupgrade.tgz right before the reboot, so the next boot restores it
+# after the reformat. Every path that doesn't reboot drops the copy, so a later
+# boot can't restore stale settings.
+
+KEPT_BACKUP=/boot/sysupgrade.tgz.resize
+
+done_without_reboot() {
+    rm -f "$KEPT_BACKUP"
+    exit 0
+}
 
 ROOT_BLK="$(readlink -f /sys/dev/block/"$(awk \
     '$9=="/dev/root" {print $3}' /proc/self/mountinfo)")"
@@ -17,18 +32,20 @@ PART_BASE=$(basename "$ROOT_BLK")
 DISK_SECT=$(cat "/sys/block/$DISK_BASE/size" 2>/dev/null)
 PART_START=$(cat "/sys/block/$DISK_BASE/$PART_BASE/start" 2>/dev/null)
 PART_SECT=$(cat "/sys/block/$DISK_BASE/$PART_BASE/size" 2>/dev/null)
-[ -n "$DISK_SECT" ] && [ -n "$PART_START" ] && [ -n "$PART_SECT" ] || exit 0
+[ -n "$DISK_SECT" ] && [ -n "$PART_START" ] && [ -n "$PART_SECT" ] || done_without_reboot
 
 FREE=$(( DISK_SECT - PART_START - PART_SECT ))
 
 # Skip if less than 64 MB of unallocated space follows the root partition
-[ "$FREE" -lt 131072 ] && exit 0
+[ "$FREE" -lt 131072 ] && done_without_reboot
 
-lock -n /var/lock/root-resize || exit 0
+lock -n /var/lock/root-resize || done_without_reboot
 
 # sfdisk (not parted) preserves the MBR disk signature, so PARTUUID in
 # /boot/cmdline.txt stays valid across the resize.
-echo ",+" | sfdisk --no-reread -N "$ROOT_PART" "$ROOT_DISK" || exit 0
+echo ",+" | sfdisk --no-reread -N "$ROOT_PART" "$ROOT_DISK" || done_without_reboot
+
+[ -f "$KEPT_BACKUP" ] && mv -f "$KEPT_BACKUP" /boot/sysupgrade.tgz
 sync
 
 # reboot -f goes straight to reboot(RB_AUTOBOOT) — never returns, so no other
