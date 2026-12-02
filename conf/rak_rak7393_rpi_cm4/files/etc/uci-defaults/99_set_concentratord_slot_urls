@@ -10,12 +10,16 @@
 #                             also ships on the RAK7267, LPS8N and SensCap M2.
 #                             This script is what corrects it here.
 #
-#   rak-basicstation          now defaults to slot1 in the package itself (it
+#   stationd                  defaults to slot1 in the package itself (it
 #                             ships only on the RAK7391/7392/7393), so this is
 #                             only a migration for units flashed before that
-#                             change. Its LuCI dropdown no longer offers the
+#                             default. Its LuCI dropdown doesn't offer the
 #                             single-slot socket, so a stale value would sit
-#                             there unselectable.
+#                             there unselectable. Up to 0.3.x the package was
+#                             called rak-basicstation; its own uci-defaults
+#                             script, 90_stationd_migrate, runs before this one
+#                             and moves an old config over, so the check below
+#                             finds it under the new name.
 #
 # Everything points at slot1, including the mesh backend: a two-slot board
 # usually has just one concentrator fitted, so slot2 is opt-in.
@@ -37,10 +41,10 @@ retarget() {
     uci set "$2=$SLOT1_COMMAND"
 }
 
-if uci -q get rak-basicstation.backend >/dev/null; then
-    retarget rak-basicstation.backend.concentratord_event_url \
-             rak-basicstation.backend.concentratord_command_url
-    uci commit rak-basicstation
+if uci -q get stationd.backend >/dev/null; then
+    retarget stationd.backend.concentratord_event_url \
+             stationd.backend.concentratord_command_url
+    uci commit stationd
 fi
 
 if uci -q get chirpstack-gateway-mesh.backend_concentratord >/dev/null; then
