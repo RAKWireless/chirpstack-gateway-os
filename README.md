@@ -68,11 +68,11 @@ To switch to one of these configuration environments, you must execute:
 make switch-env ENV=name-of-env
 ```
 
-Fo example if you would like to switch to `base_raspberrypi_bcm27xx_bcm2709`,
+Fo example if you would like to switch to `rak_rak7391_rpi_cm4`,
 you execute:
 
 ```
-make switch-env ENV=base_raspberrypi_bcm27xx_bcm2709
+make switch-env ENV=rak_rak7391_rpi_cm4
 ```
 
 This will:
